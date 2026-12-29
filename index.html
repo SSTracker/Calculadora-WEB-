@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <link rel="manifest" href="manifest.json" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculadora Financiera — Metas 2026</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8f9fa;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --accent: #111827;
+      --pos: #059669;
+      --neg: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      padding: 20px;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    h1 { margin: 0; font-size: 1.45rem; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, select, input {
+      font: inherit;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 8px 12px;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.danger-text { background: transparent; border: none; color: var(--neg); padding: 6px 8px; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); }
+    .kpi-val { font-size: 1.35rem; font-weight: 700; margin-top: 4px; }
+    .pos { color: var(--pos); }
+    .neg { color: var(--neg); }
+    .inputs-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .field label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
+    .field input { width: 100%; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 14px;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 1rem; }
+    .row-form { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .row-form input.grow { flex: 1 1 140px; min-width: 0; }
+    .row-form input.num { width: 92px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 7px 6px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-size: 0.78rem; }
+    td.num, th.num { text-align: right; }
+    .footer { margin-top: 14px; font-size: 0.85rem; color: var(--muted); }
+    input[type="file"] { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Calculadora Financiera</h1>
+      <div class="controls">
+        <label class="card" style="padding:8px 12px; cursor:pointer; font-weight:600;">
+          Importar .xlsx…
+          <input id="fileInput" type="file" accept=".xlsx,.xls" />
+        </label>
+        <select id="sheetSelect" disabled title="Hoja del Excel">
+          <option value="">Hoja</option>
+        </select>
+        <button id="clearBtn" class="primary" type="button">Limpiar</button>
+      </div>
+    </header>
+
+    <section class="kpis">
+      <div class="card"><div class="kpi-label">Ahorro del mes</div><div id="kpiAhorro" class="kpi-val">0.00</div></div>
+      <div class="card"><div class="kpi-label">Saldo disponible</div><div id="kpiSaldo" class="kpi-val">0.00</div></div>
+      <div class="card"><div class="kpi-label">Total gastos + cuotas</div><div id="kpiGastos" class="kpi-val">0.00</div></div>
+      <div class="card"><div class="kpi-label">Deuda tras el pago</div><div id="kpiDeuda" class="kpi-val">0.00</div></div>
+    </section>
+
+    <section class="card inputs-3">
+      <div class="field"><label for="salario">Salario del mes</label><input id="salario" type="number" step="0.01" value="0" /></div>
+      <div class="field"><label for="saldoAnt">Saldo / ahorros previos</label><input id="saldoAnt" type="number" step="0.01" value="0" /></div>
+      <div class="field"><label for="extra">Otros ingresos / intereses</label><input id="extra" type="number" step="0.01" value="0" /></div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2>Gastos del mes</h2>
+        <div class="row-form">
+          <input id="gNombre" class="grow" type="text" placeholder="Concepto" />
+          <input id="gImporte" class="num" type="number" step="0.01" placeholder="Importe" />
+          <select id="gGrupo">
+            <option value="Necesario">Necesario</option>
+            <option value="Opcional">Opcional</option>
+          </select>
+          <button id="gAdd" class="primary" type="button">+</button>
+        </div>
+        <table>
+          <thead><tr><th>Concepto</th><th>Grupo</th><th class="num">Importe</th><th></th></tr></thead>
+          <tbody id="gBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>Deudas y cuotas</h2>
+        <div class="row-form">
+          <input id="dNombre" class="grow" type="text" placeholder="Deuda" />
+          <input id="dPend" class="num" type="number" step="0.01" placeholder="Pendiente" />
+          <input id="dCuota" class="num" type="number" step="0.01" placeholder="Cuota" />
+          <button id="dAdd" class="primary" type="button">+</button>
+        </div>
+        <table>
+          <thead><tr><th>Deuda</th><th class="num">Pend.</th><th class="num">Cuota</th><th class="num">Resto</th><th></th></tr></thead>
+          <tbody id="dBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div id="footer" class="footer">Introduce ingresos, gastos o deudas para ver el cálculo en tiempo real.</div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "metas_2026_calc_v1";
+    let state = { salario: 0, saldoAnt: 0, extra: 0, gastos: [], deudas: [] };
+    let workbook = null;
+
+    const toNum = (v, fallback = 0) => {
+      if (v === null || v === undefined || v === "") return fallback;
+      const n = Number(String(v).replace(",", ".").replace(/[^\d.-]/g, ""));
+      return Number.isFinite(n) ? n : fallback;
+    };
+    const fmt = (n) => n.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function save() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+    }
+
+    function loadStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") state = { ...state, ...parsed };
+      } catch (_) {}
+    }
+
+    function syncInputs() {
+      document.getElementById("salario").value = state.salario;
+      document.getElementById("saldoAnt").value = state.saldoAnt;
+      document.getElementById("extra").value = state.extra;
+    }
+
+    function render() {
+      const gBody = document.getElementById("gBody");
+      gBody.innerHTML = "";
+      state.gastos.forEach((g, i) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${g.nombre}</td><td>${g.grupo}</td><td class="num">${fmt(g.importe)}</td><td class="num"><button class="danger-text" data-del-g="${i}">×</button></td>`;
+        gBody.appendChild(tr);
+      });
+
+      const dBody = document.getElementById("dBody");
+      dBody.innerHTML = "";
+      state.deudas.forEach((d, i) => {
+        const pago = Math.min(d.pendiente, d.cuota);
+        const resto = Math.max(0, d.pendiente - pago);
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${d.nombre}</td><td class="num">${fmt(d.pendiente)}</td><td class="num">${fmt(pago)}</td><td class="num">${fmt(resto)}</td><td class="num"><button class="danger-text" data-del-d="${i}">×</button></td>`;
+        dBody.appendChild(tr);
+      });
+
+      const necesarios = state.gastos.filter(g => g.grupo === "Necesario").reduce((a, b) => a + b.importe, 0);
+      const opcionales = state.gastos.filter(g => g.grupo === "Opcional").reduce((a, b) => a + b.importe, 0);
+      const cuotas = state.deudas.reduce((a, d) => a + Math.min(d.pendiente, d.cuota), 0);
+      const deudaPost = state.deudas.reduce((a, d) => a + Math.max(0, d.pendiente - d.cuota), 0);
+
+      const totalSalidas = necesarios + opcionales + cuotas;
+      const ahorroMes = (state.salario + state.extra) - totalSalidas;
+      const saldoDisp = state.saldoAnt + ahorroMes;
+
+      const kA = document.getElementById("kpiAhorro");
+      const kS = document.getElementById("kpiSaldo");
+      kA.textContent = fmt(ahorroMes);
+      kA.className = "kpi-val " + (ahorroMes >= 0 ? "pos" : "neg");
+      kS.textContent = fmt(saldoDisp);
+      kS.className = "kpi-val " + (saldoDisp >= 0 ? "pos" : "neg");
+      document.getElementById("kpiGastos").textContent = fmt(totalSalidas);
+      document.getElementById("kpiDeuda").textContent = fmt(deudaPost);
+
+      const necCuotas = necesarios + cuotas;
+      const base = necCuotas + opcionales + Math.max(0, ahorroMes);
+      document.getElementById("footer").textContent = base > 0
+        ? `Distribución: Necesarios + cuotas ${Math.round(necCuotas / base * 100)}% · Opcionales ${Math.round(opcionales / base * 100)}% · Ahorro ${Math.round(Math.max(0, ahorroMes) / base * 100)}%`
+        : "Introduce ingresos, gastos o deudas para ver el cálculo en tiempo real.";
+
+      save();
+    }
+
+    function cellVal(ws, addr) {
+      const c = ws[addr];
+      return c ? c.v : null;
+    }
+
+    function loadSheet(name) {
+      if (!workbook || !workbook.Sheets[name]) return;
+      const ws = workbook.Sheets[name];
+      state.salario = toNum(cellVal(ws, "O3"));
+      state.saldoAnt = toNum(cellVal(ws, "O4"));
+      state.extra = toNum(cellVal(ws, "O6"));
+
+      state.gastos = [];
+      for (let r = 9; r <= 24; r++) {
+        const nombre = cellVal(ws, `I${r}`);
+        const importe = toNum(cellVal(ws, `O${r}`), -1);
+        if (nombre && String(nombre).trim() && importe >= 0) {
+          const grupoExcel = String(cellVal(ws, `U${r + 1}`) || "").toLowerCase();
+          state.gastos.push({
+            nombre: String(nombre).trim(),
+            importe,
+            grupo: grupoExcel.includes("opcional") ? "Opcional" : "Necesario"
+          });
+        }
+      }
+
+      state.deudas = [];
+      for (let r = 30; r <= 33; r++) {
+        const nombre = cellVal(ws, `I${r}`);
+        if (nombre && String(nombre).trim()) {
+          state.deudas.push({
+            nombre: String(nombre).trim(),
+            pendiente: toNum(cellVal(ws, `M${r}`)),
+            cuota: toNum(cellVal(ws, `O${r}`))
+          });
+        }
+      }
+      syncInputs();
+      render();
+      document.getElementById("footer").textContent = `Cargado: ${name}`;
+    }
+
+    ["salario", "saldoAnt", "extra"].forEach(id => {
+      document.getElementById(id).addEventListener("input", e => {
+        state[id] = toNum(e.target.value);
+        render();
+      });
+    });
+
+    document.getElementById("gAdd").addEventListener("click", () => {
+      const nombre = document.getElementById("gNombre").value.trim();
+      const importe = toNum(document.getElementById("gImporte").value, -1);
+      const grupo = document.getElementById("gGrupo").value;
+      if (!nombre || importe < 0) return;
+      state.gastos.push({ nombre, importe, grupo });
+      document.getElementById("gNombre").value = "";
+      document.getElementById("gImporte").value = "";
+      render();
+    });
+
+    document.getElementById("dAdd").addEventListener("click", () => {
+      const nombre = document.getElementById("dNombre").value.trim();
+      const pendiente = toNum(document.getElementById("dPend").value, -1);
+      const cuota = toNum(document.getElementById("dCuota").value, -1);
+      if (!nombre || pendiente < 0 || cuota < 0) return;
+      state.deudas.push({ nombre, pendiente, cuota });
+      document.getElementById("dNombre").value = "";
+      document.getElementById("dPend").value = "";
+      document.getElementById("dCuota").value = "";
+      render();
+    });
+
+    document.addEventListener("click", e => {
+      if (e.target.dataset.delG !== undefined) {
+        state.gastos.splice(Number(e.target.dataset.delG), 1);
+        render();
+      } else if (e.target.dataset.delD !== undefined) {
+        state.deudas.splice(Number(e.target.dataset.delD), 1);
+        render();
+      }
+    });
+
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      state = { salario: 0, saldoAnt: 0, extra: 0, gastos: [], deudas: [] };
+      syncInputs();
+      render();
+    });
+
+    document.getElementById("fileInput").addEventListener("change", async e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const buf = await file.arrayBuffer();
+      workbook = XLSX.read(buf, { type: "array" });
+      const sheets = workbook.SheetNames.filter(s => !["anual", "emojis"].includes(s.toLowerCase()));
+      const list = sheets.length ? sheets : workbook.SheetNames;
+      const sel = document.getElementById("sheetSelect");
+      sel.innerHTML = list.map(s => `<option value="${s}">${s}</option>`).join("");
+      sel.disabled = false;
+      const def = list.includes("Dic") ? "Dic" : (list.includes("Nov") ? "Nov" : list[0]);
+      sel.value = def;
+      loadSheet(def);
+    });
+
+    document.getElementById("sheetSelect").addEventListener("change", e => loadSheet(e.target.value));
+
+    loadStorage();
+    syncInputs();
+    render();
+  </script>
+</body>
+</html>
